@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LED Distance Photometry · MIS Project 06</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --navy: #1E1B4B; --violet: #4338CA; --teal: #0FA3B1; --green: #22B35E; --red: #E5484D; --orange: #F28C28; --muted: #5A6077; --line: #E5E3F3; --soft: #F5F4FC; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, Arial, sans-serif; color: #1D1B36; background: #EEF3FB; }
+  header { background: linear-gradient(110deg, #1E1B4B, #4338CA 58%, #F59E0B); color: #fff; padding: 16px 28px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-bottom: 5px solid var(--orange); }
+  header h1 { margin: 0; font-size: 28px; } header span { opacity: .88; font-size: 15px; }
+  main { max-width: 1340px; margin: 0 auto; padding: 18px; display: grid; gap: 16px; }
+  .card { background: #fff; border-radius: 18px; padding: 18px 20px; box-shadow: 0 2px 10px rgba(30, 27, 75, .07); border: 1px solid var(--line); }
+  h2 { margin: 0 0 12px; font-size: 21px; color: var(--navy); display: flex; align-items: center; gap: 8px; }
+  button, .filebtn { font: 700 15px Inter, Arial; border: 0; border-radius: 12px; padding: 10px 16px; cursor: pointer; background: var(--violet); color: #fff; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  button:hover, .filebtn:hover { filter: brightness(1.07); } button:disabled { opacity: .45; cursor: default; }
+  .sec { background: #fff; color: var(--navy); border: 2px solid var(--navy); } .sm { padding: 6px 12px; font-size: 14px; }
+  .filebtn input { display: none; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; align-items: start; }
+  .col { display: grid; gap: 16px; }
+  @media (max-width: 1000px) { .grid, .start, .ledrow { grid-template-columns: 1fr !important; } }
+  .start { display: grid; grid-template-columns: repeat(3, 1fr) 1.05fr; gap: 12px; }
+  .st { border-radius: 14px; background: var(--soft); padding: 14px; border: 2px solid transparent; }
+  .st.cur { border-color: var(--orange); background: #FFF7EE; } .st.done { border-color: #9BDDBB; background: #EFFAF4; }
+  .st .n { width: 34px; height: 34px; border-radius: 10px; background: #C9C6E0; color: #fff; display: inline-grid; place-items: center; font-weight: 900; font-size: 18px; margin-right: 8px; vertical-align: middle; }
+  .st.cur .n { background: var(--orange); } .st.done .n { background: var(--green); }
+  .st b { font-size: 17px; vertical-align: middle; } .st p { margin: 8px 0 10px; font-size: 14px; color: var(--muted); line-height: 1.4; }
+  .alt { border-radius: 14px; border: 2px dashed #C9C6E0; padding: 14px; } .alt b { font-size: 15px; } .alt .row { margin-top: 8px; }
+  .badge { display: inline-block; padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 800; background: var(--soft); color: var(--muted); border: 2px solid #D9D6EC; }
+  .badge.ok { background: #E7F8EF; color: #1D7A4D; border-color: #9BDDBB; } .badge.warn { background: #FFF4E5; color: #7A4A0A; border-color: #F8D4AE; }
+  #status { margin: 12px 2px 0; font-weight: 800; font-size: 16px; color: var(--navy); }
+  .prog { display: none; height: 12px; border-radius: 999px; background: #E3E1F1; overflow: hidden; margin-top: 10px; } .prog div { height: 100%; width: 0; background: var(--violet); transition: width .15s; }
+  .note { font-size: 14px; color: var(--muted); line-height: 1.45; }
+  select, input[type=number], input[type=text] { font: 700 15px Inter; padding: 6px 8px; border-radius: 9px; border: 2px solid #D9D6EC; background: #fff; }
+  input[type=number] { width: 76px; }
+  /* camera */
+  .cam { position: relative; background: #12102B; border-radius: 16px; overflow: hidden; aspect-ratio: 4 / 3; display: grid; place-items: center; }
+  .cam video, .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cam.mirror video, .cam.mirror canvas { transform: scaleX(-1); }
+  .cam .empty { color: #A9A6D6; font-weight: 700; text-align: center; padding: 24px; line-height: 1.5; position: relative; z-index: 1; }
+  .cam .tagl { position: absolute; left: 10px; top: 10px; z-index: 2; background: rgba(0,0,0,.55); color: #fff; font-weight: 800; font-size: 13px; padding: 4px 10px; border-radius: 999px; }
+  .cam .tagr { position: absolute; right: 10px; top: 10px; z-index: 2; background: rgba(0,0,0,.55); color: #fff; font-weight: 800; font-size: 13px; padding: 4px 10px; border-radius: 999px; }
+  .cam .raw { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 2; background: rgba(255,255,255,.92); color: var(--navy); font-weight: 900; font-size: 18px; padding: 6px 16px; border-radius: 999px; display: none; }
+  .fingers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+  .fg { border-radius: 12px; background: var(--soft); text-align: center; padding: 8px 4px; font-size: 13px; font-weight: 800; color: var(--muted); border: 2px solid var(--line); }
+  .fg i { display: block; font-style: normal; font-size: 22px; } .fg.up { background: #ECFBF2; border-color: #9BDDBB; color: #1D7A4D; } .fg.down { background: #FDF0F0; border-color: #F5B5B7; color: #8A1F23; }
+  .stab { height: 14px; border-radius: 999px; background: #E3E1F1; overflow: hidden; margin: 6px 0 2px; } .stab div { height: 100%; width: 0; background: var(--violet); transition: width .08s; }
+  /* LEDs */
+  .ledrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .led { border-radius: 18px; padding: 16px; text-align: center; background: var(--soft); border: 2px solid var(--line); }
+  .led .bulb { width: 74px; height: 74px; border-radius: 50%; margin: 0 auto 8px; background: #D2D0E2; transition: all .12s; position: relative; }
+  .led .bulb::after { content: ''; position: absolute; left: 18px; top: 14px; width: 18px; height: 14px; border-radius: 50%; background: #fff8; }
+  .led b { display: block; font-size: 18px; color: var(--navy); } .led small { color: var(--muted); font-weight: 700; }
+  .led.g.on { background: #ECFBF2; border-color: #9BDDBB; } .led.g.on .bulb { background: var(--green); box-shadow: 0 0 34px 8px #22B35E88; }
+  .led.r.on { background: #FDF0F0; border-color: #F5B5B7; } .led.r.on .bulb { background: var(--red); box-shadow: 0 0 34px 8px #E5484D88; }
+  .big { display: flex; align-items: center; gap: 14px; border-radius: 16px; padding: 12px 16px; margin-bottom: 12px; background: var(--soft); border: 2px solid var(--line); }
+  .big .e { font-size: 52px; line-height: 1; } .big b { font-size: 26px; color: var(--navy); display: block; } .big small { color: var(--muted); font-weight: 700; }
+  .manual button { flex: 1; justify-content: center; font-size: 16px; padding: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
+  .stat { background: var(--soft); border-radius: 12px; padding: 9px 11px; } .stat b { display: block; font-size: 22px; color: var(--navy); } .stat span { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .part { border-radius: 12px; padding: 10px; text-align: center; color: #fff; } .part b { display: block; font-size: 24px; } .part span { font-size: 12px; font-weight: 800; opacity: .9; }
+  canvas.plot { width: 100%; height: auto; background: #FCFCFF; border-radius: 12px; border: 1px solid var(--line); margin-top: 10px; }
+  .tbl { max-height: 220px; overflow: auto; font-size: 14px; margin-top: 8px; } .tbl table { border-collapse: collapse; width: 100%; }
+  .tbl td, .tbl th { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: right; } .tbl th { position: sticky; top: 0; background: #fff; } .tbl td:first-child, .tbl th:first-child { text-align: left; }
+  .log { max-height: 150px; overflow: auto; font: 12px 'JetBrains Mono', monospace; background: #12102B; color: #B8F5C8; border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; margin-top: 8px; }
+  .log:empty::before { content: 'Messages from the Arduino appear here.'; color: #7E7AA8; }
+  .wiring img { width: 100%; border-radius: 12px; border: 1px solid var(--line); }
+  table.wire { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 14px; } .wire td, .wire th { border: 1px solid var(--line); padding: 6px 9px; text-align: left; } .wire th { background: var(--soft); }
+  details { border-radius: 12px; background: var(--soft); padding: 10px 14px; margin-bottom: 8px; } details[open] { background: #fff; border: 2px solid var(--line); }
+  summary { cursor: pointer; font-weight: 800; color: var(--navy); font-size: 15px; } details p, details li { margin: 8px 0 2px; font-size: 14px; color: #34314F; line-height: 1.5; }
+  .safety { background: #EEF6FF; border: 2px solid #B9D4F2; border-radius: 12px; padding: 10px 14px; font-size: 14px; color: #1E3E7A; }
+  code { font-family: 'JetBrains Mono', monospace; background: var(--soft); padding: 1px 5px; border-radius: 5px; font-size: .92em; }
+  .kbd { display: inline-block; border: 2px solid #C9C6E0; border-bottom-width: 4px; border-radius: 7px; padding: 0 6px; font: 800 12px Inter; color: var(--navy); background: #fff; }
+</style>
+</head>
+<body>
+<style>
+  .luxbig { display: flex; align-items: center; gap: 16px; border-radius: 16px; padding: 14px 18px; background: #12102B; color: #fff; }
+  .luxbig .bulb { width: 70px; height: 70px; border-radius: 50%; background: #3A3760; flex: none; transition: all .15s; position: relative; }
+  .luxbig .bulb::after { content: ''; position: absolute; left: 16px; top: 13px; width: 18px; height: 14px; border-radius: 50%; background: #fff6; }
+  .luxbig .bulb.on { background: #FFE58A; box-shadow: 0 0 40px 12px #FFD16699; }
+  .luxbig b { font-size: 46px; line-height: 1; font-family: 'JetBrains Mono', monospace; } .luxbig small { display: block; color: #B9B5E8; font-weight: 700; font-size: 13px; margin-top: 4px; }
+  .lmeter { height: 14px; border-radius: 999px; background: #E3E1F1; overflow: hidden; margin-top: 10px; } .lmeter div { height: 100%; width: 0; background: linear-gradient(90deg, #4338CA, #F59E0B, #FFE58A); transition: width .15s; }
+  .dist { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; } .dist button { padding: 6px 11px; font-size: 14px; }
+  .dist button.on { background: var(--orange); border-color: var(--orange); color: #fff; }
+  .grid > *, .start > *, .phases > * { min-width: 0; } .card, .st, .note { overflow-wrap: anywhere; }
+  @media (max-width: 1000px) { .grid, .start { grid-template-columns: minmax(0, 1fr) !important; } }
+  @media (max-width: 560px) { .phases { grid-template-columns: 1fr; } .card { padding: 14px; } table { font-size: 12px; } .tw { overflow-x: auto; } }
+  .phases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .ph { border-radius: 14px; padding: 10px; text-align: center; background: var(--soft); border: 2px solid var(--line); }
+  .ph b { display: block; font-size: 24px; color: var(--navy); font-family: 'JetBrains Mono', monospace; } .ph span { font-size: 12px; font-weight: 800; color: var(--muted); }
+  .ph.cur { border-color: var(--orange); background: #FFF7EE; } .ph.done { border-color: #9BDDBB; background: #EFFAF4; }
+  .ph.res { background: #EEF0FF; border-color: #C7CBF5; }
+  .tbl td.low { color: #B4232A; font-weight: 800; }
+  .tbl button.x { padding: 1px 7px; font-size: 12px; background: #fff; color: #B4232A; border: 1.5px solid #F5B5B7; border-radius: 7px; }
+  .seg { display: inline-flex; border: 2px solid var(--navy); border-radius: 12px; overflow: hidden; } .seg button { border-radius: 0; background: #fff; color: var(--navy); padding: 6px 12px; font-size: 14px; } .seg button.on { background: var(--navy); color: #fff; }
+  .demoTag { display: none; background: #FFF1C2; color: #7A5A00; font-weight: 900; font-size: 12px; padding: 3px 10px; border-radius: 999px; margin-left: 6px; }
+</style>
+<header><h1>💡 LED Distance Photometry</h1><span>Project 06 · Arduino + BH1750 · Grade 11 · Does light really fall off as 1 / d²?</span></header>
+<main>
+  <section class="card">
+    <h2>▶ Start here</h2>
+    <div class="start">
+      <div class="st cur" id="s1"><span class="n">1</span><b>Install the program</b>
+        <p>Wire the BH1750 and the LED, plug in the Arduino Uno and press <b>Install</b>. The website puts the program on the Arduino by itself – <b>no Arduino IDE</b>. Only once.</p>
+        <button id="instBtn">⚡ Install on Arduino</button>
+        <div class="prog" id="instProg"><div></div></div><div class="note" id="instTxt"></div>
+        <div class="note" style="margin-top:6px">Prefer the Arduino IDE? <a href="led_photometry.ino" download>Download led_photometry.ino</a></div></div>
+      <div class="st" id="s2"><span class="n">2</span><b>Connect + check</b>
+        <p>Chrome or Edge on a laptop. After Install it connects by itself; next time just press Connect.</p>
+        <div class="row"><button id="conBtn">🔌 Connect Arduino</button><span class="badge" id="serState">○ not connected</span></div>
+        <div class="row" style="margin-top:8px"><span class="badge" id="senState">sensor: —</span><button class="sec sm" id="onBtn" disabled>💡 LED on</button><button class="sec sm" id="offBtn" disabled>LED off</button></div></div>
+      <div class="st" id="s3"><span class="n">3</span><b>Line up + measure</b>
+        <p>LED at the 0 cm mark, sensor facing it on the meter rule, dark mat, baffles. Slide the sensor to each distance and press <b>📏 Measure</b>.</p>
+        <div class="note">The page measures <b>dark</b> (LED off) and <b>lit</b> (LED on) at every distance and subtracts the background for you.</div></div>
+      <div class="alt"><b>No Arduino or no sensor yet?</b>
+        <div class="row"><button class="sec sm" id="demoBtn">🎮 Demo mode</button><button class="sec sm" id="sampleBtn">📊 Sample data</button></div>
+        <p class="note" style="margin:8px 0 0">Demo mode simulates the Arduino, the LED and the BH1750 at the distance you choose. Demo results are marked <b>DEMO</b>.</p></div>
+    </div>
+    <p id="status">Step 1: wire the sensor and LED, plug in the Arduino and press ⚡ Install on Arduino.</p>
+  </section>
+
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <h2>🔆 Live light reading <span class="demoTag" id="demoTag">DEMO</span></h2>
+        <div class="luxbig"><div class="bulb" id="bulb"></div><div style="flex:1"><b id="luxNow">—</b> <span style="font-weight:800;font-size:18px">lux</span><small id="luxSub">BH1750 · new reading every 0.18 s</small></div>
+          <div style="text-align:right"><small>noise (SD, last 10)</small><b style="font-size:22px" id="luxSd">—</b></div></div>
+        <div class="lmeter"><div id="luxBar"></div></div>
+        <canvas class="plot" id="live" width="1200" height="380"></canvas>
+        <p class="note" style="margin:6px 0 0">Last 30 seconds. Yellow band = LED on. Try it: switch the LED on and off, cover the sensor with your hand, move the sensor closer.</p>
+      </section>
+      <section class="card">
+        <h2>📏 Measure at each distance</h2>
+        <div class="row"><label class="note"><b>Distance LED → sensor</b></label><input type="number" id="dIn" value="10" min="1" max="200" step="0.5"><b>cm</b>
+          <label class="note" style="margin-left:10px"><b>Readings per average</b></label><input type="number" id="nAvg" value="10" min="3" max="50" style="width:64px"></div>
+        <div class="dist" id="distBtns"></div>
+        <div class="row" style="margin-top:12px"><button id="measBtn" disabled>📏 Measure this distance</button><button class="sec sm" id="stopBtn" disabled>⏹ Stop</button>
+          <label class="note"><input type="checkbox" id="autoNext" checked> then go to the next distance</label></div>
+        <div class="phases"><div class="ph" id="phDark"><b id="vDark">—</b><span>🌑 dark (LED off) lux</span></div><div class="ph" id="phLit"><b id="vLit">—</b><span>💡 lit (LED on) lux</span></div><div class="ph res" id="phCor"><b id="vCor">—</b><span>✅ LED only = lit − dark</span></div></div>
+        <div class="phase" id="phase" style="margin-top:10px;font-weight:800;color:var(--navy)">Ready.</div>
+        <div class="tbl" id="pts" style="max-height:260px"></div>
+        <div class="row" style="margin-top:10px"><button class="sec sm" id="dlBtn">⬇ Data CSV</button><label class="filebtn sec sm">📂 Load CSV<input type="file" id="upCsv" accept=".csv,.txt"></label><button class="sec sm" id="clrBtn">🗑 Clear</button></div>
+      </section>
+    </div>
+    <div class="col">
+      <section class="card">
+        <h2>📉 Light vs distance · inverse-square model</h2>
+        <div class="row"><div class="seg"><button class="on" id="vLin">lux vs distance</button><button id="vLog">log–log</button></div>
+          <label class="note"><input type="checkbox" id="useOff"> fit with offset d₀ <span class="note">(the light really starts behind the LED tip)</span></label></div>
+        <canvas class="plot" id="fitChart" width="1200" height="520"></canvas>
+        <div class="stats">
+          <div class="stat"><span>Model</span><b id="mEq" style="font-size:17px">—</b></div>
+          <div class="stat"><span>log–log slope (ideal −2)</span><b id="mSlope">—</b></div>
+          <div class="stat"><span>R² of the model</span><b id="mR2">—</b></div>
+          <div class="stat"><span>Mean |residual|</span><b id="mRes">—</b></div>
+        </div>
+        <h2 style="margin-top:16px">↕ Residuals · data − model</h2>
+        <canvas class="plot" id="resChart" width="1200" height="340"></canvas>
+        <div class="safety" id="concl" style="margin-top:10px">Measure at least 4 distances (for example 5, 10, 15, 20, 30 cm) to fit the model.</div>
+      </section>
+      <section class="card">
+        <h2>📟 Arduino messages</h2>
+        <div class="log" id="log"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="card wiring">
+      <h2>🔧 Set-up and wiring</h2>
+      <img src="wiring.jpg" alt="Wiring: BH1750 VCC to 5V, GND to GND, SDA to A4, SCL to A5, ADDR to GND. Arduino D9 to a 1 kilo-ohm resistor to the LED long leg, short leg to GND. Side view: LED at the 0 cm mark of a meter rule on a dark mat, sensor facing it on a sliding block, cardboard baffles.">
+      <table class="wire"><tr><th>Part</th><th>Connect</th></tr>
+        <tr><td>🟪 BH1750 light sensor (GY-302)</td><td>VCC → 5V (or 3.3V) · GND → GND · <b>SDA → A4</b> · <b>SCL → A5</b> · ADDR → GND (address 0x23)</td></tr>
+        <tr><td>💡 LED (low power, white or green)</td><td>D9 → 1 kΩ resistor → long leg (+) · short leg (−) → GND</td></tr>
+        <tr><td>📏 Meter rule + dark mat</td><td>LED tip exactly at 0 cm, pointing along the rule. Sensor window facing the LED at the same height.</td></tr>
+        <tr><td>📦 Cardboard baffles</td><td>Black card walls on both sides block room light and reflections from the table and walls.</td></tr>
+        <tr><td>USB data cable</td><td>Arduino → laptop (power + data). Some cables only charge: use a data cable.</td></tr></table>
+    </section>
+    <section class="card">
+      <h2>📖 How it works · problem finder</h2>
+      <details open><summary>How the system works (Science · Math · ICT)</summary>
+        <p><b>Science – light spreading:</b> light from a small source spreads over a sphere. At twice the distance the same light covers 4× the area, so the illuminance (lux) is ¼. This is the <b>inverse-square law</b>: <code>E = k / d²</code>.</p>
+        <p><b>Background:</b> the sensor also sees room light. The page measures <b>dark</b> (LED off) and <b>lit</b> (LED on) at every distance: <b>LED only = lit − dark</b>. A value ≤ 0 is flagged <b>low signal</b> (the LED is too weak at that distance).</p>
+        <p><b>Math – fitting:</b> the page finds the best <code>k</code> (least squares), the <b>residuals</b> (data − model) and the slope of the <b>log–log</b> graph: if E = k/dⁿ then log E = log k − n·log d, so a straight line with slope −2 means the law holds. <b>Fit with offset</b> uses <code>E = k / (d + d₀)²</code>: the light really starts a little behind the LED tip and the sensor window sits behind its cover.</p>
+        <p><b>ICT – I²C:</b> the BH1750 talks to the Arduino on two wires (SDA, SCL). The Arduino sends <code>B,&lt;ms&gt;,&lt;raw&gt;</code> over USB; <b>lux = raw ÷ 1.2</b>. The page sends <code>L1</code> / <code>L0</code> to switch the LED.</p></details>
+      <details><summary>“sensor: not found” / no readings</summary>
+        <p>Check SDA → <b>A4</b> and SCL → <b>A5</b> (not swapped), VCC and GND, and ADDR → GND. Press the module pins firmly into the breadboard. The page shows <b>sensor: OK</b> as soon as it answers – no restart needed.</p></details>
+      <details><summary>The points do not follow 1/d² (close up)</summary>
+        <p>Near the LED (&lt; 5 cm) the LED is not a point source and its plastic lens focuses the light, so readings are lower or higher than the model. Tick <b>fit with offset</b>, or leave out the closest points. Keep LED and sensor at the same height and pointing straight at each other.</p></details>
+      <details><summary>Far points are noisy or negative</summary>
+        <p>The LED signal becomes smaller than the room light. Darken the room, add baffles, use more readings per average, or a brighter (still low-power) LED with 470 Ω (never under 220 Ω).</p></details>
+      <details><summary>Install or Connect does not work</summary>
+        <p>Use <b>Chrome or Edge on a laptop</b>. Close the Arduino IDE and its Serial Monitor. Choose the port called “USB Serial”, “Arduino Uno” or “COM…”. Install works with the <b>Arduino Uno R3</b> and most Nano boards (not the Uno R4); with other boards use <code>led_photometry.ino</code>.</p></details>
+      <details><summary>Experiment ideas</summary>
+        <ul><li>Distances 5 → 50 cm: does the log–log slope stay near −2?</li><li>With and without baffles: how much do reflections change the far points?</li><li>White vs green LED; LED with and without a paper diffuser.</li><li>Repeat each distance 3 times and use the mean and the range.</li></ul></details>
+      <div class="safety">⚠️ Low-power LED only, with a resistor (1 kΩ, never under 220 Ω) · USB power only · no lasers · do not stare into the LED from close up.</div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const status = (t) => $('status').innerHTML = t;
+const mean = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN;
+const sd = (a) => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
+const fmt = (v, d = 2) => (v === null || v === undefined || !isFinite(v)) ? '—' : (+v).toFixed(d);
+// ---------- charts ----------
+// series: [{ pts: [[x, y], ...] (y may be null = gap), color, line, dots, width, dash }]
+function drawChart(c, o) {
+  const g = c.getContext('2d'), W = c.width, H = c.height, L = 78, Bm = 52, T = 46, Rm = 18;
+  g.clearRect(0, 0, W, H); g.font = 'bold 20px Inter, Arial'; g.fillStyle = '#55657A';
+  const all = o.series.flatMap((s) => s.pts.filter((p) => p[1] !== null && isFinite(p[1])));
+  (o.hlines || []).forEach((h) => all.push([NaN, h.y]));
+  if (!all.length) { g.fillText('No data yet', W / 2 - 60, H / 2); return; }
+  let xmin = o.xmin ?? Math.min(...all.map((p) => p[0]).filter(isFinite)), xmax = o.xmax ?? Math.max(...all.map((p) => p[0]).filter(isFinite));
+  let ymin = o.ymin ?? Math.min(...all.map((p) => p[1])), ymax = o.ymax ?? Math.max(...all.map((p) => p[1]));
+  if (o.zeroY !== false) { ymin = Math.min(0, ymin); ymax = Math.max(0, ymax); }
+  if (xmax === xmin) xmax = xmin + 1; if (ymax === ymin) ymax = ymin + 1;
+  const pad = (ymax - ymin) * 0.08; if (o.ymax === undefined) ymax += pad; if (o.ymin === undefined && ymin < 0) ymin -= pad;
+  const X = (x) => L + (x - xmin) / (xmax - xmin) * (W - L - Rm), Y = (y) => H - Bm - (y - ymin) / (ymax - ymin) * (H - Bm - T);
+  g.strokeStyle = '#DCE3EC'; g.lineWidth = 1;
+  for (let k = 0; k <= 5; k++) {
+    const v = ymin + (ymax - ymin) * k / 5; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - Rm, Y(v)); g.stroke();
+    g.fillText(Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(Math.abs(ymax - ymin) < 5 ? 2 : 1), 6, Y(v) + 7);
+    const x = xmin + (xmax - xmin) * k / 5; g.fillText(Math.abs(xmax - xmin) < 5 ? x.toFixed(2) : x.toFixed(1), X(x) - 20, H - Bm + 28);
+  }
+  if (ymin < 0) { g.strokeStyle = '#9AA8BA'; g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(W - Rm, Y(0)); g.stroke(); }
+  g.fillText(o.xlab || '', W - 16 - g.measureText(o.xlab || '').width, H - 4);
+  g.fillText(o.ylab || '', 6, 24);
+  (o.hlines || []).forEach((h) => { g.strokeStyle = h.color || '#E5484D'; g.setLineDash([10, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(L, Y(h.y)); g.lineTo(W - Rm, Y(h.y)); g.stroke(); g.setLineDash([]); if (h.label) { g.fillStyle = h.color || '#E5484D'; g.fillText(h.label, h.left ? L + 8 : W - Rm - g.measureText(h.label).width - 4, Y(h.y) - 8); } });
+  (o.vlines || []).forEach((v) => { g.strokeStyle = v.color || '#2BB673'; g.lineWidth = 3; g.beginPath(); g.moveTo(X(v.x), T); g.lineTo(X(v.x), H - Bm); g.stroke(); if (v.label) { g.fillStyle = v.color || '#2BB673'; g.fillText(v.label, X(v.x) + 6, T + 22); } });
+  o.series.forEach((s) => {
+    g.strokeStyle = s.color; g.fillStyle = s.color; g.lineWidth = s.width || 3; g.setLineDash(s.dash || []);
+    if (s.line) { g.beginPath(); let pen = false; s.pts.forEach(([x, y]) => { if (y === null || !isFinite(y)) { pen = false; return; } pen ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); pen = true; }); g.stroke(); }
+    g.setLineDash([]);
+    if (s.dots) s.pts.forEach(([x, y]) => { if (y === null || !isFinite(y)) return; g.beginPath(); g.arc(X(x), Y(y), s.r || 4, 0, 7); g.fill(); });
+  });
+  if (o.legend) { let lx = Math.max(L + 10, 20 + g.measureText(o.ylab || '').width + 30); o.legend.forEach(([txt, col]) => { g.fillStyle = col; g.fillRect(lx, 8, 16, 16); g.fillStyle = '#334155'; g.fillText(txt, lx + 22, 23); lx += 34 + g.measureText(txt).width; }); }
+}
+function table(el, head, rows) { $(el).innerHTML = `<table><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join('')}</tr>`).join('')}</table>`; }
+function downloadCSV(name, head, rows) {
+  const csv = [head.join(','), ...rows.map((r) => r.map((v) => (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) ? '' : (typeof v === 'string' && v.includes(',') ? `"${v}"` : v)).join(','))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = name; a.click();
+}
+// ===== Web Serial: USB link between this page and the Arduino (Chrome / Edge only) =====
+const SER = { port: null, reader: null, writer: null, on: false, onLine: null, lastRx: 0, buf: '' };
+function serState(txt, ok) { const e = $('serState'); if (e) { e.textContent = txt; e.className = 'badge ' + (ok ? 'ok' : ''); } }
+async function serialConnect(onLine, baud = 115200, usePort = null) {
+  if (!('serial' in navigator)) { status('⚠️ Web Serial is not available. Open the page in Chrome or Edge on a laptop (over https or GitHub Pages). You can still use the sample data or manual mode.'); return false; }
+  try {
+    await serialDisconnect();
+    SER.port = usePort || await navigator.serial.requestPort();
+    await SER.port.open({ baudRate: baud });
+    SER.writer = SER.port.writable.getWriter(); SER.on = true; SER.onLine = onLine; SER.buf = '';
+    serState('● Arduino connected', true);
+    readLoop();
+    return true;
+  } catch (e) {
+    const m = { NotFoundError: 'No port was chosen.', InvalidStateError: 'The port is already open in another tab or in the Arduino Serial Monitor. Close it and try again.', NetworkError: 'The port could not be opened. Close the Arduino Serial Monitor and try again.' };
+    status('⚠️ ' + (m[e.name] || ('Serial error: ' + e.message))); serState('○ not connected'); return false;
+  }
+}
+async function readLoop() {
+  const dec = new TextDecoder();
+  while (SER.on && SER.port && SER.port.readable) {
+    SER.reader = SER.port.readable.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await SER.reader.read(); if (done) break;
+        SER.buf += dec.decode(value, { stream: true }); SER.lastRx = performance.now();
+        let k; while ((k = SER.buf.indexOf('\n')) >= 0) { const line = SER.buf.slice(0, k).trim(); SER.buf = SER.buf.slice(k + 1); if (line && SER.onLine) { try { SER.onLine(line, performance.now() / 1000); } catch (err) { console.error(err); } } }
+      }
+    } catch (e) { if (SER.on) { status('⚠️ The Arduino was disconnected (USB cable unplugged?). Reconnect and press Connect again.'); serState('○ disconnected'); SER.on = false; } }
+    finally { try { SER.reader.releaseLock(); } catch (e) {} }
+  }
+}
+async function serialSend(txt) {
+  if (!SER.on || !SER.writer) return false;
+  try { await SER.writer.write(new TextEncoder().encode(txt)); return true; } catch (e) { status('⚠️ Could not send to the Arduino: ' + e.message); return false; }
+}
+async function serialDisconnect() {
+  SER.on = false;
+  try { if (SER.reader) await SER.reader.cancel(); } catch (e) {}
+  try { if (SER.writer) SER.writer.releaseLock(); } catch (e) {}
+  try { if (SER.port) await SER.port.close(); } catch (e) {}
+  SER.port = SER.reader = SER.writer = null; serState('○ not connected');
+}
+// read a CSV file chosen by the user -> array of rows (numbers where possible)
+function readCSVFile(file, cb) { const r = new FileReader(); r.onload = () => cb(parseCSV(r.result)); r.readAsText(file); }
+function parseCSV(txt) {
+  return txt.replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+    .map((l) => l.split(/[,;\t]/).map((v) => { const n = Number(v.trim()); return v.trim() !== '' && isFinite(n) ? n : v.trim(); }));
+}
+function fetchText(file) { return fetch(file).then((r) => { if (!r.ok) throw new Error(file); return r.text(); }); }
+
+
+
+// ===== Install a program on an Arduino Uno from the browser (STK500 / Optiboot) =====
+// ===== Install a program on an Arduino Uno from the browser (STK500 / Optiboot, like the Arduino IDE) =====
+function parseHex(text) {                 // Intel HEX -> Uint8Array flash image (padded to 128-byte pages)
+  const mem = new Uint8Array(32768).fill(0xFF); let top = 0, base = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const l = raw.trim(); if (!l.startsWith(':')) continue;
+    const n = parseInt(l.substr(1, 2), 16), a = parseInt(l.substr(3, 4), 16), t = parseInt(l.substr(7, 2), 16);
+    let sum = 0; for (let i = 1; i < l.length - 1; i += 2) sum = (sum + parseInt(l.substr(i, 2), 16)) & 0xFF;
+    if (sum !== 0) throw new Error('The program file is damaged (checksum).');
+    if (t === 0) { for (let i = 0; i < n; i++) mem[base + a + i] = parseInt(l.substr(9 + i * 2, 2), 16); top = Math.max(top, base + a + n); }
+    else if (t === 2) base = parseInt(l.substr(9, 4), 16) * 16;
+  }
+  return mem.slice(0, Math.ceil(top / 128) * 128);
+}
+// io = { write(Uint8Array), read(n, ms) -> Uint8Array | null, reset() , flush() }
+// Robust: late replies from the USB chip are drained before every command, each reply is
+// searched for its start byte, and a command that gets a bad reply is repeated (up to 4 times).
+async function stk500Flash(io, image, progress = () => {}) {
+  const INSYNC = 0x14, OK = 0x10, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const drain = async (ms = 60) => { await wait(ms); io.flush(); };
+  const readReply = async (extra, ms) => {            // skip junk until 0x14, then extra bytes + 0x10
+    const t0 = performance.now();
+    for (;;) { const left = ms - (performance.now() - t0); if (left <= 0) return null; const b = await io.read(1, left); if (!b) return null; if (b[0] === INSYNC) break; }
+    const rest = await io.read(extra + 1, Math.max(50, ms - (performance.now() - t0)));
+    if (!rest || rest[extra] !== OK) return null;
+    return rest.slice(0, extra);
+  };
+  const cmd = async (bytes, extra = 0, ms = 800) => {
+    for (let tryN = 0; tryN < 4; tryN++) {
+      await io.write(new Uint8Array(bytes)); const r = await readReply(extra, ms);
+      if (r) return r;
+      await drain(150 + tryN * 100);                  // let any late reply arrive, throw it away, try again
+    }
+    throw new Error('no reply');
+  };
+  let synced = false;
+  for (let attempt = 0; attempt < 4 && !synced; attempt++) {
+    progress(0, 'Waking the Arduino');
+    await io.reset(); await wait(50 + attempt * 100); io.flush();
+    for (let i = 0; i < 10 && !synced; i++) {
+      await io.write(new Uint8Array([0x30, 0x20])); const r = await io.read(2, 200);
+      if (r && r[0] === INSYNC && r[1] === OK) synced = true;
+    }
+  }
+  if (!synced) throw new Error('SYNC');
+  // make sure no late sync replies are left in the pipe, then confirm with one clean sync
+  await drain(250); await cmd([0x30, 0x20]); await drain(30);
+  const sig = await cmd([0x75, 0x20], 3);
+  if (sig[0] !== 0x1E || sig[1] !== 0x95 || sig[2] !== 0x0F) {
+    await drain(200); const sig2 = await cmd([0x75, 0x20], 3);   // read it a second time before giving up
+    if (sig2[0] !== 0x1E || sig2[1] !== 0x95 || sig2[2] !== 0x0F) throw new Error('SIGNATURE ' + [...sig2].map((b) => b.toString(16)).join(' '));
+  }
+  const pages = image.length / 128;
+  for (let p = 0; p < pages; p++) {           // write
+    const w = p * 64; await cmd([0x55, w & 0xFF, w >> 8, 0x20]);
+    await cmd([0x64, 0x00, 0x80, 0x46, ...image.subarray(p * 128, p * 128 + 128), 0x20], 0, 1500);
+    progress((p + 1) / pages * 0.75, 'Writing');
+  }
+  for (let p = 0; p < pages; p++) {           // read back and check
+    const w = p * 64; await cmd([0x55, w & 0xFF, w >> 8, 0x20]);
+    const back = await cmd([0x74, 0x00, 0x80, 0x46, 0x20], 128, 1500);
+    for (let i = 0; i < 128; i++) if (back[i] !== image[p * 128 + i]) throw new Error('VERIFY');
+    progress(0.75 + (p + 1) / pages * 0.25, 'Checking');
+  }
+  await cmd([0x51, 0x20]);                    // leave programming mode: the new program starts
+  return pages * 128;
+}
+// Web Serial transport for stk500Flash
+async function webSerialIO(port, baud) {
+  await port.open({ baudRate: baud });
+  const reader = port.readable.getReader(), writer = port.writable.getWriter();
+  let buf = [], alive = true;
+  (async () => { try { while (alive) { const { value, done } = await reader.read(); if (done) break; buf.push(...value); } } catch (e) {} })();
+  const io = {
+    write: (b) => writer.write(b),
+    read: async (n, ms) => { const t0 = performance.now(); while (buf.length < n) { if (performance.now() - t0 > ms) return null; await new Promise((r) => setTimeout(r, 4)); } const r = Uint8Array.from(buf.slice(0, n)); buf = buf.slice(n); return r; },
+    flush: () => { buf = []; },
+    reset: async () => { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); await new Promise((r) => setTimeout(r, 250)); await port.setSignals({ dataTerminalReady: true, requestToSend: true }); },
+    close: async () => { alive = false; try { await reader.cancel(); } catch (e) {} try { reader.releaseLock(); } catch (e) {} try { writer.releaseLock(); } catch (e) {} try { await port.close(); } catch (e) {} },
+  };
+  return io;
+}
+async function installOnUno(port, hexText, progress) {
+  const image = parseHex(hexText); let lastErr;
+  for (const baud of [115200, 57600, 115200]) {   // Uno = 115200 ; older Nano bootloader = 57600 ; then one more full try
+    const io = await webSerialIO(port, baud);
+    try { const n = await stk500Flash(io, image, progress); await io.close(); return n; }
+    catch (e) { lastErr = e; await io.close(); if (e.message !== 'SYNC' && e.message !== 'no reply') break; await new Promise((r) => setTimeout(r, 400)); }
+  }
+  throw lastErr;
+}
+
+
+const PROGRAM_HEX = ":100000000C94020011241FBECFEFD8E0DEBFCDBF9D\n:10001000A0E0B1E0ECEBF7E011E002C005900D923A\n:10002000A838B107D9F7A8E8B1E011E001C01D92E6\n:10003000AE3CB107E1F70E941E00FFCF2F923F9226\n:100040004F925F926F927F928F929F92AF92BF92E8\n:10005000CF92DF92EF92FF920F931F9382E084B9C9\n:1000600015B810928000809381001092C50090E135\n:100070009093C4008093C00088E18093C10086E023\n:100080008093C2001092B90088E48093B80081E0A8\n:100090002FEF3FEF6901F82E299A00918801109106\n:1000A000890140918A0150918B0108388FEF180720\n:1000B000C6019A014807590781E008F4812D817033\n:1000C00008581F4F2F4F3F4F59018030A9F40E940D\n:1000D000C50181E0209188013091890140918A0118\n:1000E00050918B012017310795014207530708F003\n:1000F000812D8170803059F72998209188013091A5\n:10010000890181E000918A0110918B0128389FEFCD\n:10011000A901390796010207130708F4812D8170A0\n:1001200048585F4F5A010F4F1F4F8030A9F40E946B\n:10013000C50181E0209188013091890140918A01B7\n:1001400050918B01B501261737074007510708F07A\n:10015000812D8170803059F78F2D81708030812DF5\n:1001600009F099CF86E391E00E9429020E944202A1\n:1001700080938C01803021F487E191E00E94290274\n:10018000809188019091890120918A0130918B01A1\n:1001900088539F4F7C012F4F3F4F190186E291E01A\n:1001A0006C0187E191E05C0180E090E04C0183E22A\n:1001B00091E03C018FE390E02C010091AF011091A0\n:1001C0008D010E94C50180918E01181709F43CC071\n:1001D000902F892FA12FBB27A157BE4F9C9113951C\n:1001E0001F7110938D019A3021F09F3389F09D305B\n:1001F00089F48030912D09F422C0A82FBB27A05587\n:10020000BE4F1C920E944D021092AF01012D16C0EC\n:10021000803069F0873148F4A82FBB2783958093FD\n:10022000AF01A055BE4F9C93082F982F08C0C20164\n:100230009093B1018093B0010E944D02912D809165\n:100240008E01181709F0C5CF80918801909189011E\n:1002500020918A0130918B01A701841B950BC1016C\n:10026000280B390B81E033230AF0812D8170803017\n:1002700009F0A7CF80918C018030C1F087E40E9403\n:100280007903803009F42FC084EC8093BC00840192\n:100290008091BC0088239AF00E94C501C801019694\n:1002A000003325E712078C0198F31DC00E9442021B\n:1002B00080938C018030C501D9F0C60119C0E0904F\n:1002C000BB0084E88093BC0084018091BC0088233B\n:1002D0000AF41FC00E94C501C8010196003325E73A\n:1002E00012078C0190F30E94BF0310928C01C5018C\n:1002F0000E942902809188019091890120918A01B0\n:1003000030918B0188519C4F7C012F4F3F4F190139\n:1003100054CFF090BB000E94BF03C3010E9429028A\n:1003200080918A0190918B0160918801709189017F\n:100330000E94FB028091C0008072803019F40E94FC\n:10034000C501F8CF8E2D982F88276F2D7727682B22\n:10035000792B8CE28093C600C4010E94FB0280913D\n:10036000C0008072803019F40E94C501F8CF8AE085\n:100370008093C600809188019091890120918A0123\n:1003800030918B018C549F4FBFCF8091C000882348\n:1003900092F48091C60020918E01922F93959F71C7\n:1003A00030918D01931739F0A22FBB27A157BE4F73\n:1003B0008C9390938E018091840020918500322F40\n:1003C0002227482F5527422B532B8091C80190910B\n:1003D000C9015093C9014093C801481B590B809132\n:1003E000CA019091CB01840F951F9093CB0180930C\n:1003F000CA0127E0803D920708F42AC040918A0193\n:1004000050918B016091880170918901E091CC013C\n:10041000F091CD013AEE6F5F7F4F4F4F5F4FE03667\n:10042000F30728F43196F093CD01E093CC01805D81\n:100430009740803D920778F7709389016093880117\n:100440009093CB018093CA0150938B0140938A0112\n:100450000895EF92FF921F93DC011C91103071F010\n:100460007D018091C0008072803019F40E94C50126\n:10047000F8CFD70111961093C600EFCF1F91FF90D0\n:10048000EF90089581E00E944F03803021F080E1D9\n:100490000E944F030895812D08958F929F92BF92DD\n:1004A000CF92DF92EF92FF920F931F938091B00152\n:1004B0008F3309F487C08C3409F472C0843509F095\n:1004C00090C08FEF9FEF6C0180E091E07C01812D67\n:1004D000B82E299A209188013091890181E00091FC\n:1004E0008A0110918B012A369FEFA90139079601E5\n:1004F0000207130708F4812D81704A565F4F4A01A5\n:100500000F4F1F4F8030A9F40E94C50181E0209158\n:1005100088013091890140918A0150918B01B40189\n:10052000261737074007510708F0812D817080306A\n:1005300059F72998209188013091890181E0009133\n:100540008A0110918B012A369FEFA9013907960184\n:100550000207130708F4812D81704A565F4F4A0144\n:100560000F4F1F4F8030A9F40E94C50181E02091F8\n:1005700088013091890140918A0150918B01B40129\n:10058000261737074007510708F0812D817080300A\n:1005900059F78B2D8395833009F09ACFC7011FC07F\n:1005A0009091B10181E0913309F0812D880F95B1CF\n:1005B0009D7F982B95B98091B101813371F085E5CC\n:1005C00091E00DC086E391E00E94290280918C01A8\n:1005D000803039F487E191E002C08DE091E00E9423\n:1005E00029021F910F91FF90EF90DF90CF90BF9065\n:1005F0009F908F900895CF92DF92EF92FF920F938A\n:100600001F936C017B0140E050E0012D812D440FD0\n:10061000551F440F551F9A01205A3E4FF901208162\n:1006200031814E595E4FFA014081518191E0E216CD\n:10063000F306C406D50608F0912D9170112D903067\n:1006400079F4E21AF30AC40AD50A91E0E216F30635\n:10065000C406D50608F4912D91701395903089F752\n:10066000093039F0812B8030812D61F002C00E9469\n:10067000C5018091C00080728030C9F3105D109375\n:10068000C60081E00395402F55270A3009F0BFCFFF\n:100690001F910F91FF90EF90DF90CF9008950F93EF\n:1006A0001F93182F86E40E9479038030D9F01093AD\n:1006B000BB0084E88093BC0000E010E08091BC00A7\n:1006C000882352F00E94C501C8010196003325E736\n:1006D00012078C0198F306C08091B900887F11E061\n:1006E000883209F0112D0E94BF03812F1F910F91B5\n:1006F0000895FF920F931F93F82E84EA8093BC0015\n:1007000000E010E08091BC00882352F00E94C501F7\n:10071000C8010196003325E712078C0198F31DC02C\n:100720008091B900887F803121F08830812D09F0D7\n:1007300022C0F092BB0084E88093BC0000E010E08F\n:100740008091BC0088235AF00E94C501C80101961F\n:10075000003325E712078C0198F3812D0CC02091FE\n:10076000B900287F81E0203491E009F0912D2831F3\n:1007700009F0812D892B1F910F91FF900895EF9221\n:10078000FF921F9384E98093BC008091BC0080712C\n:10079000803081F080E090E015E78F32910750F4CF\n:1007A00001967C010E94C5018091BC00807180305F\n:0C07B000C70199F71F91FF90EF9008958A\n:1007BC0023205445535420646F6E650A0023204C4B\n:1007CC004544206F6E0A0023204E4F53454E534F25\n:1007DC00520A00422C00232053454E534F522066A0\n:1007EC006F756E640A0023204D4953204C454420FC\n:1007FC0070686F746F6D65747279207631207265D4\n:10080C006164790A0023204C4544206F66660A0017\n:10081C0000CA9A3B00E1F5058096980040420F0013\n:10082C00A086010010270000E8030000640000000F\n:08083C000A00000001000000A9\n:00000001FF\n";
+
+// ===================== Project 06 · LED Distance Photometry =====================
+const DISTS = [3, 5, 7.5, 10, 12.5, 15, 20, 25, 30, 40, 50];
+let demo = false, demoTimer = null, arduinoOK = false, sensorOK = false, ledOn = false;
+let reads = [], waiters = [], run = null, points = [], view = 'lin';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const now = () => performance.now() / 1000;
+function log(t) { const l = $('log'); l.textContent += t + '\n'; if (l.textContent.length > 8000) l.textContent = l.textContent.slice(-6000); l.scrollTop = 1e9; }
+function setStep(n) { [1, 2, 3].forEach((k) => $('s' + k).className = 'st ' + (k < n ? 'done' : k === n ? 'cur' : '')); }
+const live = () => (SER.on && arduinoOK) || demo;
+function ready() {
+  $('measBtn').disabled = !live() || !!run || (!demo && !sensorOK);
+  $('stopBtn').disabled = !run; ['onBtn', 'offBtn'].forEach((b) => $(b).disabled = !live() || !!run);
+}
+function senBadge(txt, cls) { const e = $('senState'); e.textContent = txt; e.className = 'badge ' + (cls || ''); }
+
+// ================= readings (from the Arduino or the demo) =================
+function reading(lux) {
+  const t = now(); reads.push({ t, lux, led: ledOn }); if (reads.length > 2000) reads.splice(0, 500);
+  if (!demo && !sensorOK) { sensorOK = true; senBadge('sensor: OK', 'ok'); setStep(3); status('✅ BH1750 answering. Line up the LED and the sensor, then press 📏 Measure.'); ready(); }
+  $('luxNow').textContent = lux.toFixed(1);
+  $('luxBar').style.width = Math.min(100, Math.log10(1 + lux) / Math.log10(1 + 2000) * 100).toFixed(1) + '%';
+  const last = reads.slice(-10).map((r) => r.lux); $('luxSd').textContent = last.length > 2 ? sd(last).toFixed(2) : '—';
+  waiters.forEach((w) => w(lux)); drawLive();
+}
+function nextReadings(n, timeoutS = 4) {   // resolve with the next n readings
+  return new Promise((res, rej) => {
+    const got = []; let to = setTimeout(fail, timeoutS * 1000);
+    function fail() { waiters = waiters.filter((w) => w !== fn); rej(new Error('no readings')); }
+    function fn(v) {
+      if (run && run.stop) { waiters = waiters.filter((w) => w !== fn); clearTimeout(to); rej(new Error('stopped')); return; }
+      got.push(v); clearTimeout(to); to = setTimeout(fail, timeoutS * 1000);
+      if (got.length >= n) { waiters = waiters.filter((w) => w !== fn); clearTimeout(to); res(got); }
+    }
+    waiters.push(fn);
+  });
+}
+async function setLED(on) {
+  if (demo) { ledOn = on; showLED(); return; }
+  await serialSend(on ? 'L1\n' : 'L0\n');
+}
+function showLED() { $('bulb').classList.toggle('on', ledOn); }
+
+// ================= demo: simulated Arduino + LED + BH1750 =================
+const DEMO = { k: 21000, d0: 0.8, bg: 3.6 };
+const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+function demoLux() {
+  const d = Math.max(0.5, +$('dIn').value || 10), near = 1 - 0.22 * Math.exp(-(d - 1) / 1.6);
+  let lux = DEMO.bg + 0.35 * gauss() + 0.4 * Math.sin(now() * 0.7);
+  if (ledOn) lux += DEMO.k / (d + DEMO.d0) ** 2 * near * (1 + 0.012 * gauss()) + 0.6 * 30 / (d + 20);   // small reflection term
+  return Math.max(0, Math.round(lux * 1.2)) / 1.2;   // BH1750 counts
+}
+function toggleDemo(on) {
+  demo = on; clearInterval(demoTimer); $('demoBtn').classList.toggle('on', on); $('demoTag').style.display = on ? 'inline-block' : 'none';
+  if (on) {
+    if (SER.on) serialDisconnect(); reads = []; ledOn = false; showLED();
+    demoTimer = setInterval(() => reading(demoLux()), 180); senBadge('sensor: DEMO', 'warn'); setStep(3);
+    log('# DEMO: simulated Arduino + BH1750 (results marked DEMO)');
+    status('🎮 Demo mode: choose a distance, then press 📏 Measure this distance. Results are marked DEMO.');
+  } else { senBadge('sensor: —'); status('Demo mode off.'); }
+  ready();
+}
+
+// ================= live chart (last 30 s, LED-on time shaded) =================
+function drawLive() {
+  const c = $('live'), g = c.getContext('2d'), W = c.width, H = c.height, L = 78, B = 44, T = 20, R = 16;
+  g.clearRect(0, 0, W, H); const t1 = now(), t0 = t1 - 30, rs = reads.filter((r) => r.t >= t0);
+  g.font = 'bold 20px Inter, Arial'; g.fillStyle = '#55657A';
+  if (!rs.length) { g.fillText('Waiting for readings…', W / 2 - 110, H / 2); return; }
+  const ymax = Math.max(5, ...rs.map((r) => r.lux)) * 1.12, X = (t) => L + (t - t0) / 30 * (W - L - R), Y = (v) => H - B - v / ymax * (H - B - T);
+  g.fillStyle = '#FFF1C2'; for (let i = 0; i < rs.length - 1; i++) if (rs[i].led) g.fillRect(X(rs[i].t), T, X(rs[i + 1].t) - X(rs[i].t) + 1, H - B - T);
+  g.strokeStyle = '#DCE3EC'; g.lineWidth = 1; g.fillStyle = '#55657A';
+  for (let k = 0; k <= 4; k++) { const v = ymax * k / 4; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillText(v >= 100 ? v.toFixed(0) : v.toFixed(1), 6, Y(v) + 7); }
+  for (let s = 0; s <= 30; s += 10) g.fillText(`−${30 - s} s`, X(t0 + s) - 22, H - 12);
+  g.fillText('lux', 6, 18);
+  g.strokeStyle = '#4338CA'; g.lineWidth = 3; g.beginPath(); rs.forEach((r, i) => i ? g.lineTo(X(r.t), Y(r.lux)) : g.moveTo(X(r.t), Y(r.lux))); g.stroke();
+}
+
+// ================= measuring one distance: dark, lit, LED only =================
+const phaseCls = (id, cls) => $(id).className = 'ph ' + cls;
+async function measureHere() {
+  const d = +$('dIn').value, N = Math.max(3, Math.min(50, +$('nAvg').value || 10));
+  if (!(d > 0)) return status('⚠️ Type the distance in cm first.');
+  run = { stop: false }; ready(); ['vDark', 'vLit', 'vCor'].forEach((k) => $(k).textContent = '—'); phaseCls('phDark', 'cur'); phaseCls('phLit', ''); phaseCls('phCor', 'res');
+  try {
+    $('phase').textContent = `🌑 ${d} cm · LED off, waiting for the sensor to settle…`; await setLED(false); await nextReadings(3);
+    $('phase').textContent = `🌑 ${d} cm · measuring dark (${N} readings)…`; const dark = await nextReadings(N);
+    $('vDark').textContent = mean(dark).toFixed(1); phaseCls('phDark', 'done'); phaseCls('phLit', 'cur');
+    $('phase').textContent = `💡 ${d} cm · LED on, waiting for the sensor to settle…`; await setLED(true); await nextReadings(3);
+    $('phase').textContent = `💡 ${d} cm · measuring lit (${N} readings)…`; const lit = await nextReadings(N);
+    await setLED(false);
+    const p = { d, trial: points.filter((q) => q.d === d).length + 1, dark: mean(dark), darkSd: sd(dark), lit: mean(lit), litSd: sd(lit), n: N, src: demo ? 'DEMO' : 'live' };
+    p.cor = p.lit - p.dark; p.flag = flagOf(p);
+    $('vLit').textContent = p.lit.toFixed(1); $('vCor').textContent = p.cor.toFixed(1); phaseCls('phLit', 'done');
+    points.push(p); save(); showAll();
+    $('phase').textContent = `✅ ${d} cm: LED only = ${p.cor.toFixed(1)} lux${p.flag ? ' · ' + p.flag : ''}.`;
+    if ($('autoNext').checked) { const nx = DISTS.find((x) => x > d); if (nx) { $('dIn').value = nx; markDist(); status(`✅ Saved ${d} cm. Move the sensor to <b>${nx} cm</b> and press 📏 Measure.`); } else status(`✅ Saved ${d} cm. That was the last distance on the list.`); }
+    else status(`✅ Saved ${d} cm.`);
+  } catch (e) {
+    try { await setLED(false); } catch (e2) {}
+    $('phase').textContent = e.message === 'stopped' ? '⏹ Stopped.' : '⚠️ No readings from the sensor.';
+    if (e.message !== 'stopped') status('⚠️ No readings arrived. Check the BH1750 wires (SDA → A4, SCL → A5) and the USB cable.');
+  } finally { run = null; ready(); }
+}
+function flagOf(p) {
+  if (p.cor <= 0) return 'low signal';
+  const noise = Math.sqrt((p.darkSd ** 2 + p.litSd ** 2) / p.n) * 3;
+  return p.cor < Math.max(noise, 1.5) ? 'weak' : '';
+}
+
+// ================= the model: E = k / (d + d0)^2 =================
+function fit(ps, useOff) {
+  const ok = ps.filter((p) => p.cor > 0 && p.d > 0); if (ok.length < 3) return null;
+  const solve = (d0) => { let sfy = 0, sff = 0; ok.forEach((p) => { const f = 1 / (p.d + d0) ** 2; sfy += p.cor * f; sff += f * f; }); const k = sfy / sff; const sse = ok.reduce((s, p) => s + (p.cor - k / (p.d + d0) ** 2) ** 2, 0); return { k, d0, sse }; };
+  let best = solve(0);
+  if (useOff) for (let d0 = -Math.min(...ok.map((p) => p.d)) * 0.5; d0 <= 8; d0 += 0.02) { const s = solve(d0); if (s.sse < best.sse) best = s; }
+  const my = mean(ok.map((p) => p.cor)), sst = ok.reduce((s, p) => s + (p.cor - my) ** 2, 0);
+  const lx = ok.map((p) => Math.log10(p.d + best.d0)), ly = ok.map((p) => Math.log10(p.cor)), mx = mean(lx), mly = mean(ly);
+  let sxy = 0, sxx = 0; lx.forEach((x, i) => { sxy += (x - mx) * (ly[i] - mly); sxx += (x - mx) ** 2; });
+  const slope = sxx ? sxy / sxx : NaN, icpt = mly - slope * mx;
+  const res = ok.map((p) => { const m = best.k / (p.d + best.d0) ** 2; return { p, m, r: p.cor - m, rp: (p.cor - m) / m * 100 }; });
+  return { ...best, r2: sst ? 1 - best.sse / sst : NaN, slope, icpt, res, ok };
+}
+const model = (F, d) => F.k / (d + F.d0) ** 2;
+
+function showAll() {
+  const F = fit(points, $('useOff').checked);
+  table('pts', ['Distance', 'Trial', 'Dark lux', 'Lit lux', 'LED only', 'Model', 'Residual', '', ''], points.map((p, i) => {
+    const m = F ? model(F, p.d) : NaN;
+    return [`${p.d} cm`, p.trial, fmt(p.dark, 1), fmt(p.lit, 1), `<b>${fmt(p.cor, 1)}</b>`, fmt(m, 1), isFinite(m) && p.cor > 0 ? fmt((p.cor - m) / m * 100, 0) + ' %' : '—',
+      p.flag ? `<span style="color:#B4232A;font-weight:800">${p.flag}</span>` : (p.src === 'live' ? '' : `<span class="badge warn" style="padding:1px 7px">${p.src}</span>`), `<button class="x" data-i="${i}">✕</button>`];
+  }));
+  $('pts').querySelectorAll('button.x').forEach((b) => b.onclick = () => { points.splice(+b.dataset.i, 1); save(); showAll(); });
+  markDist();
+  // charts
+  const cols = { live: '#4338CA', DEMO: '#F28C28', sample: '#0FA3B1' };
+  if (!F) {
+    drawChart($('fitChart'), { series: [{ pts: points.map((p) => [p.d, p.cor]), color: '#4338CA', dots: true, r: 7 }], xlab: 'distance (cm)', ylab: 'LED only (lux)' });
+    drawChart($('resChart'), { series: [], xlab: 'distance (cm)', ylab: 'residual (%)' });
+    ['mEq', 'mSlope', 'mR2', 'mRes'].forEach((k) => $(k).textContent = '—');
+    $('concl').innerHTML = `Measure at least 3 distances with a positive LED-only reading to fit the model (${points.length} so far).`; return;
+  }
+  const dmin = Math.min(...F.ok.map((p) => p.d)), dmax = Math.max(...points.map((p) => p.d)), curve = [];
+  for (let i = 0; i <= 120; i++) { const d = dmin * 0.85 + (dmax * 1.05 - dmin * 0.85) * i / 120; curve.push([d, model(F, d)]); }
+  const low = points.filter((p) => p.cor <= 0);
+  if (view === 'lin') {
+    drawChart($('fitChart'), { series: [{ pts: curve, color: '#F59E0B', line: true, width: 4 }, { pts: F.ok.map((p) => [p.d, p.cor]), color: '#4338CA', dots: true, r: 8 }, { pts: low.map((p) => [p.d, 0]), color: '#E5484D', dots: true, r: 8 }],
+      xlab: 'distance LED → sensor (cm)', ylab: 'LED only (lux)', ymax: Math.max(...F.ok.map((p) => p.cor)) * 1.12, legend: [['measured', '#4338CA'], [F.d0 ? 'k/(d+d₀)²' : 'k/d²', '#F59E0B']].concat(low.length ? [['low signal', '#E5484D']] : []) });
+  } else {
+    const lp = F.ok.map((p) => [Math.log10(p.d + F.d0), Math.log10(p.cor)]), xs = lp.map((q) => q[0]), x0 = Math.min(...xs) - .05, x1 = Math.max(...xs) + .05;
+    drawChart($('fitChart'), { series: [{ pts: [[x0, F.icpt + F.slope * x0], [x1, F.icpt + F.slope * x1]], color: '#0FA3B1', line: true, width: 3 }, { pts: [[x0, Math.log10(F.k) - 2 * x0], [x1, Math.log10(F.k) - 2 * x1]], color: '#F59E0B', line: true, width: 3, dash: [10, 8] }, { pts: lp, color: '#4338CA', dots: true, r: 8 }],
+      xlab: F.d0 ? 'log₁₀(d + d₀)' : 'log₁₀ distance (cm)', ylab: 'log₁₀ lux', zeroY: false, legend: [['measured', '#4338CA'], [`best line, slope ${F.slope.toFixed(2)}`, '#0FA3B1'], ['slope −2', '#F59E0B']] });
+  }
+  drawChart($('resChart'), { series: [{ pts: F.res.map((q) => [q.p.d, q.rp]), color: '#7B5CD6', dots: true, r: 8 }], hlines: [{ y: 0, color: '#9AA8BA', label: 'model' }], xlab: 'distance (cm)', ylab: 'residual (%)', xmin: 0, xmax: dmax * 1.05 });
+  $('mEq').textContent = F.d0 ? `E = ${F.k.toFixed(0)} / (d ${F.d0 >= 0 ? '+' : '−'} ${Math.abs(F.d0).toFixed(2)})²` : `E = ${F.k.toFixed(0)} / d²`;
+  $('mSlope').textContent = F.slope.toFixed(2); $('mR2').textContent = F.r2.toFixed(4);
+  const mr = mean(F.res.map((q) => Math.abs(q.rp))); $('mRes').textContent = mr.toFixed(1) + ' %';
+  const near = F.res.filter((q) => q.p.d < 5), far = F.res.filter((q) => q.p.d >= 25);
+  let txt = `<b>Result:</b> slope on the log–log graph = <b>${F.slope.toFixed(2)}</b> (inverse-square = −2), R² = ${F.r2.toFixed(3)}, mean |residual| = ${mr.toFixed(1)} %. `;
+  txt += Math.abs(F.slope + 2) <= 0.15 ? 'The light <b>follows the inverse-square law closely</b> over these distances. ' : F.slope > -2 ? 'The light falls off <b>more slowly than 1/d²</b>: often reflected room light or background that was not fully removed at the far distances, or the LED behaving like a larger source. ' : 'The light falls off <b>faster than 1/d²</b>: often the sensor and LED drifting out of line at larger distances, or the LED beam being narrow. ';
+  if (near.length && mean(near.map((q) => q.rp)) < -8) txt += 'Points closer than 5 cm are <b>below</b> the model: near-field effect (the LED is not a point). ';
+  if (far.length && mean(far.map((q) => q.rp)) > 10) txt += 'Far points are <b>above</b> the model: reflections or background light. ';
+  if (low.length) txt += `<b>${low.length}</b> point(s) flagged <b>low signal</b> (LED only ≤ 0) and left out of the fit. `;
+  if (!$('useOff').checked && F.res.length >= 4) txt += 'Tip: tick <b>fit with offset d₀</b> and compare the residuals.';
+  if (points.some((p) => p.src !== 'live')) txt += ' <b>(includes DEMO / sample demonstration data)</b>';
+  $('concl').innerHTML = txt;
+}
+function markDist() {
+  const d = +$('dIn').value;
+  $('distBtns').querySelectorAll('button').forEach((b) => { const v = +b.dataset.d; b.classList.toggle('on', v === d); b.textContent = (points.some((p) => p.d === v) ? '✓ ' : '') + v + ' cm'; });
+}
+function save() { try { localStorage.setItem('misPhotometry.v1', JSON.stringify(points)); } catch (e) {} }
+function load() { try { const a = JSON.parse(localStorage.getItem('misPhotometry.v1') || '[]'); if (Array.isArray(a)) points = a; } catch (e) {} }
+
+// ================= serial messages =================
+let bCount = 0;
+function onLine(line) {
+  if (line.startsWith('B,')) { const raw = +line.split(',')[2]; if (isFinite(raw)) reading(raw / 1.2); if (++bCount % 20 === 1) log(line + `   (= ${(raw / 1.2).toFixed(1)} lux)`); return; }
+  log(line);
+  if (/LED photometry/.test(line)) { arduinoOK = true; setStep(sensorOK ? 3 : 2); ready(); }
+  if (/NOSENSOR/.test(line)) { sensorOK = false; senBadge('sensor: not found', 'warn'); status('⚠️ The Arduino is connected but the BH1750 does not answer. Check VCC, GND, SDA → A4, SCL → A5. It is found automatically when fixed.'); ready(); }
+  if (/SENSOR found/.test(line)) { sensorOK = true; senBadge('sensor: OK', 'ok'); setStep(3); ready(); }
+  if (/# LED on/.test(line)) { ledOn = true; showLED(); } if (/# LED off/.test(line)) { ledOn = false; showLED(); }
+}
+
+// ================= buttons =================
+DISTS.forEach((d) => { const b = document.createElement('button'); b.className = 'sec'; b.dataset.d = d; b.textContent = d + ' cm'; b.onclick = () => { $('dIn').value = d; markDist(); }; $('distBtns').appendChild(b); });
+$('dIn').oninput = markDist;
+$('measBtn').onclick = measureHere;
+$('stopBtn').onclick = () => { if (run) run.stop = true; };
+$('onBtn').onclick = () => setLED(true); $('offBtn').onclick = () => setLED(false);
+$('demoBtn').onclick = () => toggleDemo(!demo);
+$('useOff').onchange = showAll;
+$('vLin').onclick = () => { view = 'lin'; $('vLin').classList.add('on'); $('vLog').classList.remove('on'); showAll(); };
+$('vLog').onclick = () => { view = 'log'; $('vLog').classList.add('on'); $('vLin').classList.remove('on'); showAll(); };
+const CSV_HEAD = ['distance_cm', 'trial', 'dark_lux', 'dark_sd', 'lit_lux', 'lit_sd', 'led_only_lux', 'readings', 'flag', 'source'];
+$('dlBtn').onclick = () => downloadCSV('led_photometry.csv', CSV_HEAD, points.map((p) => [p.d, p.trial, +p.dark.toFixed(2), +p.darkSd.toFixed(2), +p.lit.toFixed(2), +p.litSd.toFixed(2), +p.cor.toFixed(2), p.n, p.flag, p.src]));
+function fromRows(rows, src) {
+  const out = []; rows.forEach((r) => { if (typeof r[0] !== 'number') return; const p = { d: r[0], trial: r[1] || 1, dark: +r[2], darkSd: +r[3] || 0, lit: +r[4], litSd: +r[5] || 0, n: +r[7] || 10, src: src || String(r[9] || 'live') }; p.cor = isFinite(+r[6]) ? +r[6] : p.lit - p.dark; p.flag = flagOf(p); out.push(p); });
+  return out;
+}
+$('upCsv').onchange = (e) => { const f = e.target.files[0]; if (f) readCSVFile(f, (rows) => { const a = fromRows(rows); points = points.concat(a); save(); showAll(); status(`📂 Loaded ${a.length} points.`); }); e.target.value = ''; };
+$('sampleBtn').onclick = () => fetchText('sample_photometry.csv').then((t) => { points = fromRows(parseCSV(t), 'sample'); save(); showAll(); status('📊 Sample data loaded (DEMONSTRATION data, not a real measurement).'); }).catch(() => status('⚠️ sample_photometry.csv was not found next to index.html.'));
+$('clrBtn').onclick = () => { if (!points.length || confirm('Delete all measured points?')) { points = []; save(); showAll(); } };
+$('conBtn').onclick = async () => {
+  if (demo) toggleDemo(false);
+  if (await serialConnect(onLine)) { arduinoOK = false; sensorOK = false; senBadge('sensor: checking…'); await serialSend('?\n'); setStep(2); status('🔌 Connected. Checking the Arduino and the BH1750…'); setTimeout(() => { if (!arduinoOK) status('⚠️ Connected, but the Arduino did not answer. Press ⚡ Install on Arduino to put the photometry program on it.'); }, 2500); ready(); }
+};
+$('instBtn').onclick = async () => {
+  if (!('serial' in navigator)) { status('⚠️ Install needs Chrome or Edge on a laptop (Web Serial).'); return; }
+  if (SER.on) await serialDisconnect();
+  let port; try { port = await navigator.serial.requestPort(); } catch (e) { status('No port was chosen. Press Install again and choose the Arduino.'); return; }
+  const bar = $('instProg'), txt = $('instTxt'); bar.style.display = 'block'; $('instBtn').disabled = true;
+  const prog = (f, what) => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; txt.textContent = `${what}… ${Math.round(f * 100)} %`; };
+  try {
+    status('⚡ Installing the photometry program on the Arduino… (keep the cable plugged in)'); prog(0, 'Starting');
+    const n = await installOnUno(port, PROGRAM_HEX, prog);
+    txt.textContent = `✅ Installed (${n} bytes). The LED blinks twice = hello!`; setStep(2); status('✅ Installed! Connecting…');
+    await sleep(1500);
+    if (await serialConnect(onLine, 115200, port)) { if (demo) toggleDemo(false); arduinoOK = false; sensorOK = false; senBadge('sensor: checking…'); await serialSend('?\n'); status('✅ Installed and connected. Checking the BH1750…'); ready(); }
+  } catch (e) {
+    const m = e.message || '';
+    status('⚠️ ' + (m === 'SYNC' ? 'The Arduino did not answer. Close the Arduino IDE / Serial Monitor, check it is an Arduino Uno R3 or Nano, try another USB cable, then press Install again.'
+      : m.startsWith('SIGNATURE') ? 'This board is not an Arduino Uno (ATmega328P chip): use led_photometry.ino in the Arduino IDE instead.'
+      : m === 'VERIFY' ? 'The program was written but the check failed. Press Install again.'
+      : m === 'no reply' ? 'The Arduino stopped answering during the install. Unplug the USB cable, plug it back in, close any other tab or program using the Arduino, then press Install again.'
+      : /open|busy|InvalidState|NetworkError/i.test(m + e.name) ? 'The port is busy. Close the Arduino IDE Serial Monitor and other tabs using the Arduino, then try again.' : 'Install failed: ' + m));
+    txt.textContent = '❌ Not installed.';
+  } finally { $('instBtn').disabled = false; }
+};
+setInterval(() => { if (!demo && reads.length) drawLive(); }, 1000);
+load(); showAll(); drawLive(); ready(); markDist();
+
+</script>
+</body>
+</html>
